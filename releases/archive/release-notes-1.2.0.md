@@ -8,9 +8,10 @@ A video-only podcast room for up to six people, with private invites, separate R
 
 ## ✨ Features
 
-- **Private Rooms**: Hosts create and end rooms using a separate host password.
+- **Private Rooms**: Hosts create and end rooms using a separate host password and join automatically after creation.
 - **Password-Free Invites**: New invite links let guests join their room without typing a password. Older links still use the guest password.
 - **Camera Selection**: Guests can check and select a camera before joining; it stays off in the room until turned on.
+- **Video Quality**: The site requests 720p at 30 fps and uses Daily's quality-optimized sending profile when supported.
 - **CallMe Link**: The home page opens RØDE CallMe in a new tab for separate audio.
 - **Recording View**: Use full screen, hide controls and press C to bring them back.
 
@@ -39,6 +40,7 @@ A video-only podcast room for up to six people, with private invites, separate R
 - The Vercel Firewall rate-limit rule is not enabled by this release; configure and verify it before public launch.
 - Recording retention and sharing practices remain undecided, and the draft legal policies need review.
 - Daily room creation and invite access have been tested. Actual camera access, guests, RØDE hardware, CallMe, OBS and the deployed site still need end-to-end testing.
+- Actual video quality depends on camera, browser, Daily, network conditions and participant count; higher-quality video requires more bandwidth.
 
 ## 🚀 Installation
 

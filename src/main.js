@@ -2,6 +2,7 @@ import Daily from '@daily-co/daily-js';
 import { inject } from '@vercel/analytics';
 import { postJson } from './api.js';
 import { findCameras } from './cameras.js';
+import { RoomAudioPlayback } from './room-audio.js';
 import './style.css';
 
 const $ = (selector) => document.querySelector(selector);
@@ -16,6 +17,9 @@ let invite = new URLSearchParams(location.hash.slice(1)).get('invite');
 let call;
 let statusTimer;
 let endingRoom = false;
+let lobbyBusy = false;
+let refreshRequired = false;
+let roomAudioEnabled = false;
 
 function setPasswordVisible(button, visible) {
   const input = document.getElementById(button.getAttribute('aria-controls'));
@@ -37,13 +41,20 @@ function clearPassword(id) {
   setPasswordVisible(document.querySelector(`.password-toggle[aria-controls="${id}"]`), false);
 }
 
+function setLobbyBusy(busy) {
+  lobbyBusy = busy;
+  $('#join-button').disabled = busy || refreshRequired;
+  $('#create-room-button').disabled = busy || refreshRequired;
+  $('#check-cameras').disabled = busy;
+  $('#website-audio').disabled = busy;
+}
+
 $('#check-cameras').addEventListener('click', async () => {
-  const button = $('#check-cameras');
+  if (lobbyBusy) return;
   const select = $('#lobby-camera');
   const message = $('#camera-check-status');
   const previous = select.value;
-  button.disabled = true;
-  $('#join-button').disabled = true;
+  setLobbyBusy(true);
   select.disabled = true;
   select.replaceChildren(new Option('Checking cameras...', ''));
   message.textContent = 'Checking cameras...';
@@ -70,8 +81,7 @@ $('#check-cameras').addEventListener('click', async () => {
           ? 'Camera access is unavailable. Use HTTPS or localhost.'
           : 'Unable to check cameras. Check your camera connection and browser permissions.';
   } finally {
-    button.disabled = false;
-    $('#join-button').disabled = false;
+    setLobbyBusy(false);
   }
 });
 
@@ -128,6 +138,18 @@ function announce(message) {
   statusTimer = setTimeout(() => { status.textContent = ''; }, 5000);
 }
 
+const roomAudio = new RoomAudioPlayback({
+  onBlockedChange(blocked) { $('#enable-room-sound').hidden = !blocked; },
+  onError(error) {
+    console.error('Unable to play room audio:', error);
+    announce('Room sound could not start. Select Enable room sound to retry.');
+  }
+});
+
+function clearParticipantAudio() {
+  grid.querySelectorAll('audio').forEach((audio) => roomAudio.remove(audio));
+}
+
 function setPanel(name, open) {
   $(`#${name}`).hidden = !open;
   $(`#${name}-toggle`).setAttribute('aria-expanded', String(open));
@@ -157,6 +179,12 @@ function drawParticipants() {
       const label = document.createElement('span');
       label.className = 'participant-label';
       tile.append(video, placeholder, label);
+      if (roomAudioEnabled && !participant.local) {
+        const audio = document.createElement('audio');
+        audio.autoplay = true;
+        audio.playsInline = true;
+        tile.append(audio);
+      }
       grid.append(tile);
     }
     const name = participant.user_name || 'Guest';
@@ -169,15 +197,31 @@ function drawParticipants() {
     tile.querySelector('.video-placeholder').hidden = visible;
     tile.querySelector('.video-placeholder span').textContent = name.trim().charAt(0).toUpperCase() || 'G';
     tile.querySelector('.participant-label').textContent = participant.local ? `${name} (you)` : name;
+    const audio = tile.querySelector('audio');
+    if (audio) {
+      const audioTrack = participant.tracks?.audio;
+      roomAudio.setTrack(audio, audioTrack?.state === 'playable' ? audioTrack.persistentTrack || null : null);
+    }
   }
   for (const tile of Array.from(grid.children)) {
-    if (!active.has(tile.dataset.id)) tile.remove();
+    if (!active.has(tile.dataset.id)) {
+      const audio = tile.querySelector('audio');
+      if (audio) roomAudio.remove(audio);
+      tile.remove();
+    }
   }
   $('#camera').textContent = call.localVideo() ? 'Camera on' : 'Camera off';
   $('#camera').setAttribute('aria-pressed', String(Boolean(call.localVideo())));
+  if (roomAudioEnabled) {
+    const microphoneOn = Boolean(call.localAudio());
+    $('#microphone').textContent = microphoneOn ? 'Microphone on' : 'Microphone off';
+    $('#microphone').setAttribute('aria-pressed', String(microphoneOn));
+  }
 }
 
 function showLobby() {
+  clearParticipantAudio();
+  roomAudioEnabled = false;
   room.hidden = true;
   lobby.hidden = false;
   footer.hidden = false;
@@ -191,39 +235,43 @@ function showLobby() {
   $('#cookie-banner').hidden = analyticsChoice() !== null;
   $('#join-button').disabled = false;
   $('#join-button').firstChild.textContent = 'Enter the room ';
+  $('#microphone').hidden = true;
+  $('#enable-room-sound').hidden = true;
 }
 
 async function leaveRoom() {
   const current = call;
   call = null;
+  clearParticipantAudio();
   if (document.fullscreenElement) await document.exitFullscreen();
   if (current) await current.destroy();
   showLobby();
 }
 
-$('#join-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const button = $('#join-button');
-  const error = $('#join-error');
-  error.textContent = '';
-  button.disabled = true;
-  $('#check-cameras').disabled = true;
-  button.firstChild.textContent = 'Joining ';
+async function enterRoom({ name, consent, password, createdByHost = false }) {
+  const websiteAudio = $('#website-audio').checked;
+  const result = await postJson('/api/join', {
+    name,
+    ...(invite !== null && isManagedRoom(roomId) ? { invite } : { password }),
+    consent,
+    websiteAudio,
+    ...(roomId !== null ? { room: roomId } : {})
+  });
+  if (isManagedRoom(roomId) && isInvite(result.invite)) setRoomId(roomId, result.invite);
+  clearPassword('password');
   try {
-    const result = await postJson('/api/join', {
-      name: $('#name').value.trim(),
-      ...(invite !== null && isManagedRoom(roomId) ? { invite } : { password: $('#password').value }),
-      consent: $('#consent').checked,
-      ...(roomId !== null ? { room: roomId } : {})
-    });
-    if (isManagedRoom(roomId) && isInvite(result.invite)) setRoomId(roomId, result.invite);
-    clearPassword('password');
+    roomAudioEnabled = websiteAudio;
     const selectedCamera = $('#lobby-camera').value;
     call = Daily.createCallObject({
-      audioSource: false,
+      audioSource: websiteAudio,
       startAudioOff: true,
       startVideoOff: true,
       dailyConfig: { alwaysIncludeMicInPermissionPrompt: false },
+      inputSettings: {
+        video: { settings: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } }
+      },
+      sendSettings: { video: 'quality-optimized' },
+      // Daily merges the selected camera into the input settings in this order.
       ...(selectedCamera ? { videoSource: selectedCamera } : {})
     });
     for (const eventName of ['participant-joined', 'participant-updated', 'participant-left', 'track-started', 'track-stopped']) {
@@ -235,6 +283,11 @@ $('#join-form').addEventListener('submit', async (event) => {
       addMessage(sender?.user_name || 'Guest', data.text.slice(0, 500));
     });
     call.on('error', (event) => announce(event.errorMsg || 'A video error occurred. Check your camera and connection.'));
+    call.on('camera-error', ({ error }) => {
+      console.error('Unable to access a media device:', error);
+      announce('Camera or microphone access failed. Check your browser permissions and device.');
+      drawParticipants();
+    });
     call.on('left-meeting', () => {
       if (!call) return;
       const endedByHost = endingRoom;
@@ -248,20 +301,54 @@ $('#join-form').addEventListener('submit', async (event) => {
     header.hidden = true;
     room.hidden = false;
     $('#cookie-banner').hidden = true;
+    $('#microphone').hidden = !roomAudioEnabled;
+    $('#audio-settings').hidden = !roomAudioEnabled;
+    $('#callme-audio-info').hidden = roomAudioEnabled;
+    $('#room-audio-label').textContent = roomAudioEnabled ? 'ROOM AUDIO' : 'CALLME AUDIO';
     drawParticipants();
-    announce('You are in the room. Turn on your camera when ready.');
+    announce(createdByHost
+      ? 'Room created. Use Copy invite to share it with your guests.'
+      : roomAudioEnabled
+        ? 'You are in the room. Turn on your microphone when ready.'
+        : 'You are in the room. Turn on your camera when ready.');
   } catch (problem) {
-    console.error(problem);
     if (call) {
       const failedCall = call;
       call = null;
-      await failedCall.destroy();
+      try {
+        await failedCall.destroy();
+      } catch (cleanupError) {
+        console.error('Unable to clean up the failed video connection:', cleanupError);
+        refreshRequired = true;
+        showLobby();
+        throw new Error('Could not join or clean up the video connection. Refresh the page before retrying.');
+      }
     }
-    error.textContent = problem.message || 'Unable to join. Please try again.';
-    button.disabled = false;
+    showLobby();
+    throw problem;
+  }
+}
+
+$('#join-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (lobbyBusy || refreshRequired) return;
+  const button = $('#join-button');
+  const error = $('#join-error');
+  error.textContent = '';
+  setLobbyBusy(true);
+  button.firstChild.textContent = 'Joining ';
+  try {
+    await enterRoom({
+      name: $('#name').value.trim(),
+      consent: $('#consent').checked,
+      password: $('#password').value
+    });
+  } catch (problem) {
+    console.error(problem);
+    error.textContent = problem?.message || 'Unable to join. Please try again.';
     button.firstChild.textContent = 'Enter the room ';
   } finally {
-    $('#check-cameras').disabled = false;
+    setLobbyBusy(false);
   }
 });
 
@@ -275,19 +362,41 @@ $('#camera').addEventListener('click', async () => {
   }
 });
 
-async function loadCameras() {
-  const select = $('#camera-select');
-  const { devices } = await call.enumerateDevices();
-  const cameras = devices.filter((device) => device.kind === 'videoinput');
+$('#microphone').addEventListener('click', () => {
+  try {
+    call.setLocalAudio(!call.localAudio());
+    drawParticipants();
+  } catch (error) {
+    console.error(error);
+    announce('Microphone could not be changed. Check browser permissions and your device.');
+  }
+});
+
+$('#enable-room-sound').addEventListener('click', async () => {
+  const button = $('#enable-room-sound');
+  button.disabled = true;
+  try { await roomAudio.retry(); }
+  finally { button.disabled = false; }
+});
+
+function fillDeviceSelect(select, devices, selected, fallback, emptyMessage) {
   select.replaceChildren();
-  if (!cameras.length) {
-    select.add(new Option('No cameras found', ''));
+  select.disabled = devices.length === 0;
+  if (!devices.length) {
+    select.add(new Option(emptyMessage, ''));
     return;
   }
-  cameras.forEach((device, index) => select.add(new Option(device.label || `Camera ${index + 1}`, device.deviceId)));
-  const { camera } = await call.getInputDevices();
-  const selected = camera?.deviceId;
-  if (selected) select.value = selected;
+  devices.forEach((device, index) => select.add(new Option(device.label || `${fallback} ${index + 1}`, device.deviceId)));
+  if (selected && devices.some((device) => device.deviceId === selected)) select.value = selected;
+}
+
+async function loadDevices() {
+  const { devices } = await call.enumerateDevices();
+  const { camera, mic } = await call.getInputDevices();
+  fillDeviceSelect($('#camera-select'), devices.filter((device) => device.kind === 'videoinput' && device.deviceId), camera?.deviceId, 'Camera', 'No cameras found');
+  if (roomAudioEnabled) {
+    fillDeviceSelect($('#microphone-select'), devices.filter((device) => device.kind === 'audioinput' && device.deviceId), mic?.deviceId, 'Microphone', 'Turn on the microphone to see inputs');
+  }
 }
 
 $('#settings-toggle').addEventListener('click', async () => {
@@ -295,12 +404,16 @@ $('#settings-toggle').addEventListener('click', async () => {
   setPanel('settings', open);
   if (open) {
     setPanel('chat', false);
-    try { await loadCameras(); } catch (error) { console.error(error); announce('Unable to list cameras.'); }
+    try { await loadDevices(); } catch (error) { console.error(error); announce('Unable to list input devices.'); }
   }
 });
 $('#camera-select').addEventListener('change', async (event) => {
   try { await call.setInputDevicesAsync({ videoDeviceId: event.target.value }); }
   catch (error) { console.error(error); announce('Could not switch cameras.'); }
+});
+$('#microphone-select').addEventListener('change', async (event) => {
+  try { await call.setInputDevicesAsync({ audioDeviceId: event.target.value }); }
+  catch (error) { console.error(error); announce('Could not switch microphone inputs.'); }
 });
 $('#chat-toggle').addEventListener('click', () => {
   const open = $('#chat').hidden;
@@ -343,23 +456,49 @@ $('#share').addEventListener('click', async () => {
 
 $('#create-room-form').addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (lobbyBusy || refreshRequired) return;
   const button = $('#create-room-button');
+  const hostName = $('#host-name').value.trim();
+  const hostConsent = $('#host-consent').checked;
   $('#host-error').textContent = '';
   $('#host-status').textContent = '';
-  button.disabled = true;
+  if (!hostName) {
+    $('#host-error').textContent = 'Enter your name before creating the room.';
+    $('#host-name').focus();
+    return;
+  }
+  if (!hostConsent) {
+    $('#host-error').textContent = 'Confirm the recording acknowledgement before creating the room.';
+    $('#host-consent').focus();
+    return;
+  }
+  setLobbyBusy(true);
   button.textContent = 'Creating room...';
+  let created = false;
   try {
     const result = await postJson('/api/create-room', { hostPassword: $('#host-password').value });
     if (!isManagedRoom(result.room) || !isInvite(result.invite)) throw new Error('The server returned an invalid room link.');
     clearPassword('host-password');
     setRoomId(result.room, result.invite);
+    created = true;
+    $('#name').value = hostName;
+    $('#consent').checked = hostConsent;
+    $('#host-name').value = '';
+    $('#host-consent').checked = false;
     $('#join-error').textContent = '';
     $('#host-status').textContent = 'Room created. Copy the private invite link to share with your guests.';
+    button.textContent = 'Joining room...';
+    await enterRoom({ name: hostName, consent: hostConsent, createdByHost: true });
   } catch (error) {
     console.error(error);
-    $('#host-error').textContent = error.message || 'Could not create the room.';
+    $('#host-error').textContent = created
+      ? `Room created, but you could not join. ${error?.message || 'Please try again.'}`
+      : error?.message || 'Could not create the room.';
+    if (created) $('#host-status').textContent = refreshRequired
+      ? 'The room is still open. Refresh the page before retrying, or copy the invite below.'
+      : 'The room is still open. Use Enter the room to retry or copy the invite below.';
   } finally {
-    button.disabled = false;
+    setLobbyBusy(false);
     button.textContent = 'Create room';
   }
 });
@@ -435,16 +574,23 @@ $('#hide-controls').addEventListener('click', () => {
   room.classList.add('clean');
   $('#stage').focus();
 });
-$('#stage').addEventListener('pointerdown', () => {
-  if ($('#control-bar').hidden) $('#stage').focus();
+function showControls() {
+  $('#control-bar').hidden = false;
+  room.classList.remove('clean');
+  $('#hide-controls').focus();
+}
+
+$('#stage').addEventListener('pointerdown', (event) => {
+  if ($('#control-bar').hidden) {
+    if (event.pointerType === 'touch') showControls();
+    else $('#stage').focus();
+  }
 });
 $('#stage').addEventListener('keydown', (event) => {
   if (!event.altKey && !event.ctrlKey && !event.metaKey &&
       event.key.toLowerCase() === 'c' && $('#control-bar').hidden) {
     event.preventDefault();
-    $('#control-bar').hidden = false;
-    room.classList.remove('clean');
-    $('#hide-controls').focus();
+    showControls();
   }
 });
 $('#leave').addEventListener('click', () => {

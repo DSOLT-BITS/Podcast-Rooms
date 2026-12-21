@@ -70,6 +70,29 @@ test('issues a room-scoped video-only expiring token for a private five-person r
   assert.ok(properties.exp > Date.now() / 1000 && properties.exp <= Date.now() / 1000 + 3600);
 });
 
+test('allows room audio only when explicitly selected and starts the microphone off', async () => {
+  for (const [websiteAudio, expected] of [[true, ['video', 'audio']], [false, ['video']]]) {
+    const requests = mockDaily();
+    const res = response();
+    await handler(request({ websiteAudio }), res);
+    assert.equal(res.statusCode, 200);
+    const properties = JSON.parse(requests[1].options.body).properties;
+    assert.deepEqual(properties.permissions.canSend, expected);
+    assert.equal(properties.start_audio_off, true);
+    assert.equal(properties.permissions.canAdmin, false);
+  }
+});
+
+test('rejects invalid room audio selections without contacting Daily', async () => {
+  const requests = mockDaily();
+  for (const websiteAudio of ['true', 1, null]) {
+    const res = response();
+    await handler(request({ websiteAudio }), res);
+    assert.equal(res.statusCode, 400);
+  }
+  assert.equal(requests.length, 0);
+});
+
 test('reports configuration and provider failures without returning a token', async () => {
   process.env.ROOM_PASSWORD = 'short';
   let res = response();

@@ -22,9 +22,9 @@
           <div class="intro-rule"></div>
           <div class="eyebrow">BEFORE YOU JOIN</div>
           <div class="feature-list">
-            <div><span class="feature-number" aria-hidden="true">—</span><p><strong>Audio is separate</strong><small>Open the RØDE CallMe link your host sent you.</small><a class="callme-link" href="https://callme.rode.com" target="_blank" rel="noopener noreferrer">Open RØDE CallMe (new tab) ↗</a></p></div>
+            <div><span class="feature-number" aria-hidden="true">—</span><div class="audio-setup"><p><strong>Choose your audio</strong><small>Most guests use the RØDE CallMe link from the host.</small><a class="callme-link" href="https://callme.rode.com" target="_blank" rel="noopener noreferrer">Open RØDE CallMe (new tab) ↗</a></p><label class="consent"><input type="checkbox" id="website-audio"><span>Use room audio (for phone guests or the host's audio bridge). Your microphone starts off.</span></label><small>Room audio and CallMe are separate. The host must bridge them so everyone can hear each other. Use headphones to help prevent echo.</small></div></div>
             <div><span class="feature-number" aria-hidden="true">—</span><div class="camera-setup">
-              <p><strong>Camera stays off until you’re ready</strong><small>There’s room for up to six people on video.</small></p>
+              <p><strong>Camera stays off until you’re ready</strong><small>There’s room for up to six people on video. HD video works best with a steady connection.</small></p>
               <button id="check-cameras" class="host-button" type="button">Find cameras</button>
               <small>Checking may briefly turn on your camera. No video is sent.</small>
               <label for="lobby-camera">CHOOSE CAMERA</label>
@@ -52,16 +52,19 @@
             <p id="join-error" class="error" role="alert"></p>
             <button type="submit" class="primary" id="join-button">Enter the room <span aria-hidden="true">↗</span></button>
           </form>
-          <div class="card-foot"><span>◉</span><p><strong>VIDEO ONLY</strong><br>This site won't use your microphone. Open your host's RØDE CallMe link separately for audio.</p></div>
+          <div class="card-foot"><span>◉</span><p><strong>YOUR AUDIO, YOUR CHOICE</strong><br>The microphone stays off unless you choose room audio and turn it on.</p></div>
           <details class="host-tools" id="host-tools">
             <summary>Hosting? Create a room</summary>
             <p>Create a private room for this recording. Share its invite link only with your guests. Anyone with the link can join. Creating another room will not close the previous one.</p>
             <form id="create-room-form">
+              <label for="host-name">YOUR NAME</label>
+              <input id="host-name" name="host-name" maxlength="40" autocomplete="name" placeholder="Your name" required>
               <label for="host-password">HOST PASSWORD</label>
               <div class="password-field">
                 <input id="host-password" type="password" maxlength="256" autocomplete="current-password" required>
                 <button type="button" class="password-toggle" aria-controls="host-password" aria-label="Show host password" data-password-label="host password" hidden>Show</button>
               </div>
+              <label class="consent"><input type="checkbox" id="host-consent" required><span>I understand this session may be recorded and I agree to participate. <a href="/legal.html#privacy" target="_blank" rel="noopener">Privacy information</a></span></label>
               <button id="create-room-button" class="host-button" type="submit">Create room</button>
             </form>
             <p id="host-error" class="error" role="alert"></p>
@@ -75,26 +78,28 @@
           </details>
         </section>
       </main>
-      <footer id="footer"><span>PODCAST ROOM</span><nav aria-label="Legal"><a href="/legal.html#privacy">Privacy</a><a href="/legal.html#terms">Terms</a><a href="/legal.html#cookies">Cookies</a><button type="button" id="cookie-settings">Cookie settings</button></nav><span>VIDEO ONLY · AUDIO VIA CALLME</span></footer>
+      <footer id="footer"><span>PODCAST ROOM</span><nav aria-label="Legal"><a href="/legal.html#privacy">Privacy</a><a href="/legal.html#terms">Terms</a><a href="/legal.html#cookies">Cookies</a><button type="button" id="cookie-settings">Cookie settings</button></nav><span>CALLME OR OPTIONAL ROOM AUDIO</span></footer>
 
       <section id="room" class="room" aria-label="Video room" hidden>
-        <div id="stage" class="stage" tabindex="-1" role="region" aria-label="Video stage. When controls are hidden, press C to show them." aria-keyshortcuts="C">
+        <div id="stage" class="stage" tabindex="-1" role="region" aria-label="Video stage. When controls are hidden, press C or tap the stage to show them." aria-keyshortcuts="C">
           <div id="video-grid" class="video-grid" aria-live="polite"></div>
         </div>
         <div id="control-bar" class="control-bar">
-          <div class="room-id"><span class="dot"></span><span>THE STUDIO <small>VIDEO ONLY</small></span></div>
+          <div class="room-id"><span class="dot"></span><span>THE STUDIO <small id="room-audio-label">CALLME AUDIO</small></span></div>
           <div class="controls">
             <button id="camera" type="button" aria-pressed="false">Camera off</button>
+            <button id="microphone" type="button" aria-pressed="false" hidden>Microphone off</button>
+            <button id="enable-room-sound" type="button" hidden>Enable room sound</button>
             <button id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings">Settings</button>
             <button id="chat-toggle" type="button" aria-expanded="false" aria-controls="chat">Chat</button>
             <button id="share" type="button">Copy invite</button>
             <button id="fullscreen" type="button">Full screen</button>
-            <button id="hide-controls" type="button" aria-controls="control-bar" title="Press C to bring controls back">Hide controls · C to show</button>
+            <button id="hide-controls" type="button" aria-controls="control-bar" title="Press C or tap the stage to bring controls back">Hide controls · C or tap to show</button>
           </div>
           <button id="end-room" type="button" class="leave" hidden>End room (host)</button>
           <button id="leave" type="button" class="leave">Leave room</button>
         </div>
-        <aside id="settings" class="panel" hidden><div class="panel-heading"><h2>Settings</h2><button class="close-panel" type="button" data-panel="settings" aria-label="Close settings">×</button></div><label for="camera-select">CAMERA</label><select id="camera-select"></select><p>Audio is handled separately in RØDE CallMe. This website does not request microphone access.</p><p>For OBS, use full screen and hide controls. Press C to show them again. A keyboard is required.</p></aside>
+        <aside id="settings" class="panel" hidden><div class="panel-heading"><h2>Settings</h2><button class="close-panel" type="button" data-panel="settings" aria-label="Close settings">×</button></div><label for="camera-select">CAMERA</label><select id="camera-select"></select><div id="audio-settings" hidden><label for="microphone-select">MICROPHONE / BRIDGE INPUT</label><select id="microphone-select"></select><p>Room audio is separate from CallMe. The host must bridge both directions. Use headphones to help prevent echo.</p></div><p id="callme-audio-info">Audio is handled separately in RØDE CallMe. To use room audio, leave and select it before joining again.</p><p>For OBS, use full screen and hide controls. Press C or tap the stage on a touchscreen to show them again.</p></aside>
         <aside id="chat" class="panel" hidden><div class="panel-heading"><h2>Room chat</h2><button class="close-panel" type="button" data-panel="chat" aria-label="Close chat">×</button></div><p>Messages are visible to people currently in the room and disappear when you leave.</p><div id="messages" class="messages" aria-live="polite"></div><form id="chat-form"><label class="sr-only" for="message">Message</label><input id="message" maxlength="500" placeholder="Write a message" required><button type="submit">Send</button></form></aside>
         <div id="room-status" class="room-status" role="status" aria-live="polite"></div>
       </section>

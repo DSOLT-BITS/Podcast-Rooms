@@ -8,7 +8,7 @@ export default async function handler(req, res) {
   }
 
   const { DAILY_API_KEY: key, DAILY_ROOM_NAME: legacyRoom, ROOM_PASSWORD: password } = process.env;
-  const { name, password: supplied, consent, room, invite } = req.body || {};
+  const { name, password: supplied, consent, room, invite, websiteAudio } = req.body || {};
   if (room !== undefined && (typeof room !== 'string' || !roomPattern.test(room))) {
     return res.status(400).json({ error: 'This room link is invalid. Ask the host for a new link.' });
   }
@@ -20,6 +20,9 @@ export default async function handler(req, res) {
   }
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 40 || consent !== true) {
     return res.status(400).json({ error: 'Enter your name and confirm the recording acknowledgement.' });
+  }
+  if (websiteAudio !== undefined && typeof websiteAudio !== 'boolean') {
+    return res.status(400).json({ error: 'Invalid room audio selection.' });
   }
   if (invite !== undefined) {
     if (typeof invite !== 'string' || !invitePattern.test(invite) || !roomPattern.test(roomName) ||
@@ -61,7 +64,7 @@ export default async function handler(req, res) {
         start_audio_off: true,
         start_video_off: true,
         enable_screenshare: false,
-        permissions: { canSend: ['video'], canAdmin: false }
+        permissions: { canSend: websiteAudio ? ['video', 'audio'] : ['video'], canAdmin: false }
       } })
     });
     if (!tokenResponse.ok) throw new Error(`Daily token request failed: ${tokenResponse.status}`);

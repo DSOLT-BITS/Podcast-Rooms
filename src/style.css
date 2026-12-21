@@ -23,6 +23,7 @@ h1,h2,p{margin-top:0}
 .feature-number{font-size:10px;color:#f27b81;font-weight:700;letter-spacing:.08em;padding-top:4px}
 .feature-list p{margin:0}.feature-list strong{display:block;font-size:13px;font-weight:700}.feature-list small{display:block;color:#c2baba;font-size:12px;margin-top:6px;line-height:1.5}
 .callme-link{display:inline-block;margin-top:8px;color:#ff979d;font-size:12px;font-weight:700;text-underline-offset:3px}
+.audio-setup .consent{margin:12px 0 0}.audio-setup .consent span{font-size:12px;line-height:1.5}
 .camera-setup{width:min(100%,320px);min-width:0}.camera-setup button{margin-top:12px}.camera-setup label{margin-top:14px}.camera-setup select{height:42px;font-size:12px}.camera-setup #camera-check-status{color:#e8dede;font-size:12px;line-height:1.5;margin-top:8px}.camera-setup #camera-check-status:empty{display:none}
 .join-card{background:#16181c;border:1px solid #34363c;border-top:3px solid #c91e27;border-radius:12px;padding:34px 38px;box-shadow:0 20px 70px #0005}
 .card-top{display:flex;align-items:center;justify-content:space-between;letter-spacing:.16em;font-size:10px;font-weight:700;color:#c5bcbc;margin-bottom:32px}.card-top span:last-child{font-size:12px;color:#ed5961;font-weight:400}
