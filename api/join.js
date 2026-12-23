@@ -19,7 +19,7 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: 'The room is not configured. Contact the host.' });
   }
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 40 || consent !== true) {
-    return res.status(400).json({ error: 'Enter your name and confirm the recording acknowledgement.' });
+    return res.status(400).json({ error: 'Enter your name and confirm the live-session notice.' });
   }
   if (websiteAudio !== undefined && typeof websiteAudio !== 'boolean') {
     return res.status(400).json({ error: 'Invalid room audio selection.' });

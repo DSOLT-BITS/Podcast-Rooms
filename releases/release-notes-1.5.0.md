@@ -10,6 +10,7 @@
 - Ending a room invalidates its code and link; leaving does not end a room.
 - Code lookups use shared Upstash Redis storage and a shared rate limit.
 - Camera capture now requests 4K at 30 fps when supported; the transmitted stream may adapt to a lower resolution based on device, network and room conditions.
+- Clarified that the site provides live video and chat only; it does not record or store call media, and external recording is outside the site.
 
 ## Setup and security
 
@@ -23,7 +24,7 @@
 
 - Automated tests and the production build passed. Browser checks used mocked API responses, and the Redis scripts were checked with a local Lua emulator.
 - A live Upstash/Daily deployment and complete multi-person, CallMe, camera and OBS workflow still need testing.
-- Rooms do not automatically close when empty. Recording practices and draft policies still need legal review.
+- Rooms do not automatically close when empty; a host must end each room.
 
 ## Package
 

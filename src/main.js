@@ -509,7 +509,7 @@ $('#create-room-form').addEventListener('submit', async (event) => {
     return;
   }
   if (!hostConsent) {
-    $('#host-error').textContent = 'Confirm the recording acknowledgement before creating the room.';
+    $('#host-error').textContent = 'Confirm the live-session notice before creating the room.';
     $('#host-consent').focus();
     return;
   }

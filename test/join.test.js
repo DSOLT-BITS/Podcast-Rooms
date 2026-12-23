@@ -35,7 +35,7 @@ function mockDaily(room = {}) {
 test.beforeEach(() => { Object.assign(process.env, config); });
 test.afterEach(() => { globalThis.fetch = originalFetch; });
 
-test('requires a valid password and recording acknowledgement without contacting Daily', async () => {
+test('requires a valid password and live-session acknowledgement without contacting Daily', async () => {
   const requests = mockDaily();
   for (const body of [{ password: 'wrong' }, { consent: false }, { name: ' '.repeat(3) }]) {
     const res = response();
