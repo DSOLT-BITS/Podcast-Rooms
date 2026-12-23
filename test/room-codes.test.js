@@ -9,7 +9,7 @@ const hostPassword = 'host password for code testing';
 const code = '012345';
 const room = 'podcast-0123456789abcdef0123456789abcdef';
 const codeKey = `podcast:code:${'a'.repeat(64)}`;
-const storeUrl = 'https://test.upstash.io/';
+const storeUrl = 'https://test.upstash.io';
 
 function response() {
   return {
@@ -20,7 +20,12 @@ function response() {
   };
 }
 function request(body) { return { method: 'POST', body }; }
-function storeResponse(result) { return { ok: true, json: async () => ({ result }) }; }
+function storeResponse(result) {
+  return { ok: true, headers: new Headers(), text: async () => JSON.stringify({ result }) };
+}
+function failedStoreResponse(status) {
+  return { ok: false, status, headers: new Headers(), text: async () => JSON.stringify({ error: 'test failure' }) };
+}
 
 test.beforeEach(() => {
   Object.assign(process.env, {
@@ -40,7 +45,7 @@ test('creates an optional code without exposing its digits to the store and reje
     if (url === storeUrl) {
       const command = JSON.parse(options.body);
       commands.push(command);
-      assert.equal(options.headers.Authorization, 'Bearer test-token');
+      assert.equal(new Headers(options.headers).get('authorization'), 'Bearer test-token');
       assert.equal(options.body.includes(code), false);
       return storeResponse(1);
     }
@@ -54,8 +59,8 @@ test('creates an optional code without exposing its digits to the store and reje
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.room, createdRoom);
   assert.equal(commands.length, 2);
-  assert.equal(commands[0][0], 'EVAL');
-  assert.equal(commands[1][0], 'EVAL');
+  assert.equal(commands[0][0], 'eval');
+  assert.equal(commands[1][0], 'eval');
   assert.equal(commands[0][3], commands[1][3]);
   assert.equal(commands[0][4], `podcast:room:${createdRoom}`);
   assert.equal(commands[0][5], createdRoom);
@@ -145,7 +150,7 @@ test('code lookup checks the room, throttles attempts, and cleans up ended rooms
     if (url === storeUrl) {
       const args = JSON.parse(options.body);
       commands.push(args);
-      if (args[0] === 'GET') return storeResponse(codeKey);
+      if (args[0] === 'get') return storeResponse(codeKey);
       if (args[3] === 'podcast:code-attempts') return storeResponse(limited ? [-1, ''] : [1, room]);
       return storeResponse(1);
     }
@@ -168,8 +173,8 @@ test('code lookup checks the room, throttles attempts, and cleans up ended rooms
   res = response();
   await joinCode(request({ roomCode: code }), res);
   assert.equal(res.statusCode, 404);
-  assert.equal(commands.at(-2)[0], 'GET');
-  assert.equal(commands.at(-1)[0], 'EVAL');
+  assert.equal(commands.at(-2)[0], 'get');
+  assert.equal(commands.at(-1)[0], 'eval');
 });
 
 test('failed activation rolls back the Daily room and code reservation', async () => {
@@ -179,8 +184,8 @@ test('failed activation rolls back the Daily room and code reservation', async (
     if (url === storeUrl) {
       const args = JSON.parse(options.body);
       calls.push(args[0]);
-      if (args[0] === 'GET') return storeResponse(codeKey);
-      if (calls.length === 2) return { ok: false, status: 503 };
+      if (args[0] === 'get') return storeResponse(codeKey);
+      if (calls.length === 2) return failedStoreResponse(503);
       return storeResponse(1);
     }
     if (options.method === 'POST') {
@@ -195,15 +200,15 @@ test('failed activation rolls back the Daily room and code reservation', async (
   const res = response();
   await createRoom(request({ hostPassword, roomCode: code }), res);
   assert.equal(res.statusCode, 502);
-  assert.deepEqual(calls, ['EVAL', 'EVAL', 'GET', 'EVAL']);
+  assert.deepEqual(calls, ['eval', 'eval', 'get', 'eval']);
 });
 
 test('ending can retry code cleanup after Daily has already deleted the room', async () => {
   let attempt = 0;
   globalThis.fetch = async (url, options) => {
     if (url === storeUrl) {
-      if (attempt === 1) return { ok: false, status: 503 };
-      return storeResponse(JSON.parse(options.body)[0] === 'GET' ? codeKey : 1);
+      if (attempt === 1) return failedStoreResponse(503);
+      return storeResponse(JSON.parse(options.body)[0] === 'get' ? codeKey : 1);
     }
     assert.equal(options.method, 'DELETE');
     attempt++;

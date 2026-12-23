@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@daily-co/daily-js": "^0.84.0",
+    "@upstash/redis": "^1.41.1",
     "@vercel/analytics": "^1.6.1"
   },
   "devDependencies": {

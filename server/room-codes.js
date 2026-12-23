@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { getRedisClient } from '../lib/redis.js';
 
 export function isRoomCode(value) {
   return typeof value === 'string' && value.length === 6 && /^[A-Za-z0-9]+$/.test(value);
@@ -52,45 +53,32 @@ function roomKey(room) {
   return `podcast:room:${room}`;
 }
 
-async function command(config, args) {
-  const response = await fetch(config.url, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${config.token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(args)
-  });
-  if (!response.ok) throw new Error(`Room-code storage request failed (HTTP ${response.status}).`);
-  const body = await response.json();
-  if (!body || typeof body !== 'object' || !Object.hasOwn(body, 'result')) {
-    throw new Error('Room-code storage returned an invalid response.');
-  }
-  return body.result;
-}
-
 export async function reserveRoomCode(config, key, code, room) {
-  const result = await command(config, ['EVAL', reserveScript, 2, codeKey(key, code), roomKey(room), room]);
+  const result = await getRedisClient(config).eval(reserveScript, [codeKey(key, code), roomKey(room)], [room]);
   if (result !== 0 && result !== 1) throw new Error('Room-code reservation returned an invalid response.');
   return result === 1;
 }
 
 export async function activateRoomCode(config, key, code, room) {
-  const result = await command(config, ['EVAL', activateScript, 2, codeKey(key, code), roomKey(room), room]);
+  const result = await getRedisClient(config).eval(activateScript, [codeKey(key, code), roomKey(room)], [room]);
   if (result !== 1) throw new Error('Room-code reservation expired or could not be activated.');
 }
 
 export async function removeRoomCode(config, room) {
   const reverse = roomKey(room);
-  const storedCodeKey = await command(config, ['GET', reverse]);
+  const redis = getRedisClient(config);
+  const storedCodeKey = await redis.get(reverse);
   if (storedCodeKey === null) return false;
   if (typeof storedCodeKey !== 'string' || !/^podcast:code:[a-f0-9]{64}$/.test(storedCodeKey)) {
     throw new Error('Room-code storage returned an invalid room mapping.');
   }
-  const result = await command(config, ['EVAL', removeScript, 2, storedCodeKey, reverse, room]);
+  const result = await redis.eval(removeScript, [storedCodeKey, reverse], [room]);
   if (result !== 1) throw new Error('Room-code cleanup returned an invalid response.');
   return true;
 }
 
 export async function findRoomCode(config, key, code) {
-  const result = await command(config, ['EVAL', lookupScript, 2, 'podcast:code-attempts', codeKey(key, code)]);
+  const result = await getRedisClient(config).eval(lookupScript, ['podcast:code-attempts', codeKey(key, code)], []);
   if (!Array.isArray(result) || ![-1, 0, 1].includes(result[0]) || typeof result[1] !== 'string') {
     throw new Error('Room-code lookup returned an invalid response.');
   }
