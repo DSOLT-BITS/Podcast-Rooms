@@ -74,3 +74,9 @@ test('local API surfaces missing configuration and rejects invalid requests', as
   assert.equal(result.status, 405);
   assert.equal(result.headers.allow, 'POST');
 });
+
+test('local server registers the room-code lookup route', async () => {
+  const result = await request('/api/join-code', { method: 'GET', body: '' });
+  assert.equal(result.status, 405);
+  assert.equal(result.headers.allow, 'POST');
+});

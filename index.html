@@ -48,8 +48,20 @@
             </button>
           </div>
           <div id="join-options" class="lobby-detail" hidden>
-            <p id="join-instructions">Ask your host for an invite link, then open it to join the room.</p>
+            <p id="join-instructions">Enter your host's six-character room code or paste their invite link. Letters are not case-sensitive.</p>
             <p id="room-indicator" class="room-indicator" hidden></p>
+            <form id="open-code-form">
+              <label for="guest-room-code">ROOM CODE</label>
+              <input id="guest-room-code" type="text" autocapitalize="characters" pattern="[A-Za-z0-9]{6}" minlength="6" maxlength="6" autocomplete="off" placeholder="Six letters or numbers" aria-describedby="guest-code-error" required>
+              <p id="guest-code-error" class="error" role="alert"></p>
+              <button id="open-code-button" class="primary" type="submit">Find room <span aria-hidden="true">↗</span></button>
+            </form>
+            <form id="open-invite-form">
+              <label for="guest-invite-link">INVITE LINK</label>
+              <input id="guest-invite-link" type="text" autocomplete="off" spellcheck="false" placeholder="Paste your invite link" aria-describedby="guest-invite-error" required>
+              <p id="guest-invite-error" class="error" role="alert"></p>
+              <button id="open-invite-button" class="primary" type="submit">Open invite <span aria-hidden="true">↗</span></button>
+            </form>
             <form id="join-form" hidden>
               <label for="name">YOUR NAME</label>
               <input id="name" name="name" maxlength="40" autocomplete="name" placeholder="Your name" required>
@@ -76,9 +88,12 @@
                 <input id="host-password" type="password" maxlength="256" autocomplete="current-password" required>
                 <button type="button" class="password-toggle" aria-controls="host-password" aria-label="Show host password" data-password-label="host password" hidden>Show</button>
               </div>
+              <label for="host-room-code">ROOM CODE (OPTIONAL)</label>
+              <input id="host-room-code" type="text" autocapitalize="characters" pattern="[A-Za-z0-9]{6}" minlength="6" maxlength="6" autocomplete="off" placeholder="Choose six letters or numbers">
+              <p>Guests with this code can join. Letters are not case-sensitive. Choose an unpredictable code and share it privately. Copy it before refreshing this page.</p>
               <label for="host-callme-id">CALLME ID (OPTIONAL)</label>
               <input id="host-callme-id" type="text" maxlength="100" autocomplete="off" placeholder="Your CallMe ID">
-              <p>This ID will be included in the invite link and shown to anyone who opens it. Share your CallMe browser link separately if needed.</p>
+              <p>This ID is included in the invite link, but not with a room code. Share CallMe details separately with guests joining by code.</p>
               <label class="consent"><input type="checkbox" id="host-consent" required><span>I understand this session may be recorded and I agree to participate. <a href="/legal.html#privacy" target="_blank" rel="noopener">Privacy information</a></span></label>
               <button id="create-room-button" class="host-button" type="submit">Create room</button>
             </form>
@@ -87,6 +102,7 @@
               <label for="invite-link">ROOM INVITE LINK</label>
               <input id="invite-link" type="text" readonly>
               <div class="host-actions"><button id="copy-invite" class="host-button" type="button">Copy invite link</button><button id="end-room-lobby" class="host-button" type="button">End room</button></div>
+              <div id="lobby-code-section" hidden><label for="lobby-room-code">ROOM CODE</label><input id="lobby-room-code" type="text" readonly><button id="copy-lobby-code" class="host-button" type="button">Copy code</button></div>
               <p id="invite-help">The room stays open until a host ends it.</p>
             </div>
             <p id="host-status" role="status"></p>
@@ -106,7 +122,7 @@
             <button id="camera" type="button" aria-pressed="false">Camera off</button>
             <button id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings">Settings</button>
             <button id="chat-toggle" type="button" aria-expanded="false" aria-controls="chat">Chat</button>
-            <button id="share" type="button">Copy invite</button>
+            <button id="invite-toggle" type="button" aria-expanded="false" aria-controls="invite">Invite</button>
             <button id="fullscreen" type="button">Full screen</button>
             <button id="hide-controls" type="button" aria-controls="control-bar" title="Press C or tap the stage to bring controls back">Hide controls · C or tap to show</button>
           </div>
@@ -115,13 +131,14 @@
         </div>
         <aside id="settings" class="panel" hidden><div class="panel-heading"><h2>Settings</h2><button class="close-panel" type="button" data-panel="settings" aria-label="Close settings">×</button></div><label for="camera-select">CAMERA</label><select id="camera-select"></select><p>Audio is handled separately in RØDE CallMe.</p><p>For OBS, use full screen and hide controls. Press C or tap the stage on a touchscreen to show them again.</p></aside>
         <aside id="chat" class="panel" hidden><div class="panel-heading"><h2>Room chat</h2><button class="close-panel" type="button" data-panel="chat" aria-label="Close chat">×</button></div><p>Messages are visible to people currently in the room and disappear when you leave.</p><div id="messages" class="messages" aria-live="polite"></div><form id="chat-form"><label class="sr-only" for="message">Message</label><input id="message" maxlength="500" placeholder="Write a message" required><button type="submit">Send</button></form></aside>
+        <aside id="invite" class="panel" hidden><div class="panel-heading"><h2>Invite guests</h2><button class="close-panel" type="button" data-panel="invite" aria-label="Close invite">×</button></div><p>Anyone with the invite link or code can join. Share them privately.</p><button id="copy-room-invite" type="button">Copy invite link</button><div id="room-code-section" hidden><p>Room code: <strong id="room-code-display"></strong></p><button id="copy-room-code" type="button">Copy code</button><p>Copy the code before refreshing. Share CallMe details separately with guests joining by code.</p></div></aside>
         <div id="room-status" class="room-status" role="status" aria-live="polite"></div>
       </section>
 
       <dialog id="end-room-dialog" aria-labelledby="end-room-title">
         <form id="end-room-form">
           <h2 id="end-room-title">End this room?</h2>
-          <p>This disconnects everyone and closes the invite link. Enter the host password to continue.</p>
+          <p>This disconnects everyone and closes the invite link and any room code. Enter the host password to continue.</p>
           <label for="end-host-password">HOST PASSWORD</label>
           <div class="password-field">
             <input id="end-host-password" type="password" maxlength="256" autocomplete="current-password" required>

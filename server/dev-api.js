@@ -1,9 +1,11 @@
 import join from '../api/join.js';
 import createRoom from '../api/create-room.js';
 import endRoom from '../api/end-room.js';
+import joinCode from '../api/join-code.js';
 
 const routes = new Map([
   ['/api/join', join],
+  ['/api/join-code', joinCode],
   ['/api/create-room', createRoom],
   ['/api/end-room', endRoom]
 ]);

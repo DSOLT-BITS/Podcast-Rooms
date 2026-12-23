@@ -2,7 +2,7 @@ import Daily from '@daily-co/daily-js';
 import { inject } from '@vercel/analytics';
 import { postJson } from './api.js';
 import { findCameras } from './cameras.js';
-import { inviteFragment, readCallmeId } from './invite-link.js';
+import { inviteFragment, isInvite, isManagedRoom, parseInviteLink, readCallmeId } from './invite-link.js';
 import './style.css';
 
 const $ = (selector) => document.querySelector(selector);
@@ -22,6 +22,8 @@ let statusTimer;
 let endingRoom = false;
 let lobbyBusy = false;
 let refreshRequired = false;
+let hostRoomCode = '';
+let hostCodeRoom = null;
 
 function setPasswordVisible(button, visible) {
   const input = document.getElementById(button.getAttribute('aria-controls'));
@@ -46,6 +48,8 @@ function clearPassword(id) {
 function setLobbyBusy(busy) {
   lobbyBusy = busy;
   $('#join-button').disabled = busy || refreshRequired;
+  $('#open-invite-button').disabled = busy;
+  $('#open-code-button').disabled = busy;
   $('#create-room-button').disabled = busy || refreshRequired;
   $('#check-cameras').disabled = busy;
   $('#choose-host').disabled = busy;
@@ -88,14 +92,6 @@ $('#check-cameras').addEventListener('click', async () => {
   }
 });
 
-function isManagedRoom(value) {
-  return typeof value === 'string' && /^podcast-[a-f0-9]{32}$/.test(value);
-}
-
-function isInvite(value) {
-  return typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
-}
-
 function roomLink() {
   const url = new URL('/', location.origin);
   if (roomId !== null) url.searchParams.set('room', roomId);
@@ -106,7 +102,9 @@ function roomLink() {
 function updateRoomSelection() {
   const managed = isManagedRoom(roomId);
   const hasInvite = managed && invite !== null;
-  $('#join-instructions').hidden = roomId !== null;
+  $('#join-instructions').hidden = managed;
+  $('#open-invite-form').hidden = managed;
+  $('#open-code-form').hidden = managed;
   $('#join-form').hidden = !managed;
   $('#room-indicator').hidden = roomId === null;
   $('#room-indicator').textContent = managed
@@ -119,6 +117,11 @@ function updateRoomSelection() {
   $('#room-invite').hidden = !managed;
   $('#end-room').hidden = !managed;
   $('#invite-link').value = managed ? roomLink() : '';
+  const canShareCode = managed && hostCodeRoom === roomId && Boolean(hostRoomCode);
+  $('#lobby-code-section').hidden = !canShareCode;
+  $('#room-code-section').hidden = !canShareCode;
+  $('#lobby-room-code').value = canShareCode ? hostRoomCode : '';
+  $('#room-code-display').textContent = canShareCode ? hostRoomCode : '';
   $('#callme-id-section').hidden = !managed || !callmeId;
   $('#callme-id').textContent = managed ? callmeId : '';
   $('#callme-id-error').textContent = managed && invalidCallmeId
@@ -143,7 +146,56 @@ for (const action of ['host', 'join']) {
   });
 }
 
+$('#open-invite-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const input = $('#guest-invite-link');
+  const error = $('#guest-invite-error');
+  let destination;
+  try {
+    destination = parseInviteLink(input.value, location.origin);
+  } catch (problem) {
+    error.textContent = problem.message;
+    input.setAttribute('aria-invalid', 'true');
+    input.focus();
+    return;
+  }
+  error.textContent = '';
+  input.removeAttribute('aria-invalid');
+  location.assign(destination);
+});
+
+$('#guest-invite-link').addEventListener('input', () => {
+  $('#guest-invite-error').textContent = '';
+  $('#guest-invite-link').removeAttribute('aria-invalid');
+});
+
+$('#open-code-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (lobbyBusy) return;
+  const input = $('#guest-room-code');
+  const error = $('#guest-code-error');
+  error.textContent = '';
+  setLobbyBusy(true);
+  try {
+    const result = await postJson('/api/join-code', { roomCode: input.value });
+    if (!isManagedRoom(result.room) || !isInvite(result.invite)) throw new Error('The server returned an invalid room.');
+    setRoomId(result.room, result.invite, '');
+    input.value = '';
+    $('#room-indicator').textContent = 'Room selected. Enter your name to join. Ask your host for CallMe details.';
+    $('#name').focus();
+  } catch (problem) {
+    console.error(problem);
+    error.textContent = problem.message || 'Could not check the room code.';
+  } finally {
+    setLobbyBusy(false);
+  }
+});
+
 function setRoomId(value, access = null, callme = value === null ? '' : callmeId) {
+  if (value === null) {
+    hostRoomCode = '';
+    hostCodeRoom = null;
+  }
   roomId = value;
   invite = access;
   callmeId = callme;
@@ -227,6 +279,7 @@ function showLobby() {
   room.classList.remove('clean');
   setPanel('chat', false);
   setPanel('settings', false);
+  setPanel('invite', false);
   $('#cookie-banner').hidden = analyticsChoice() !== null;
   $('#join-button').disabled = false;
   $('#join-button').firstChild.textContent = 'Enter the room ';
@@ -293,7 +346,7 @@ async function enterRoom({ name, consent, password, createdByHost = false }) {
     $('#cookie-banner').hidden = true;
     drawParticipants();
     announce(createdByHost
-      ? 'Room created. Use Copy invite to share it with your guests.'
+      ? 'Room created. Use Invite to share it with your guests.'
       : 'You are in the room. Turn on your camera when ready.');
   } catch (problem) {
     if (call) {
@@ -368,6 +421,7 @@ $('#settings-toggle').addEventListener('click', async () => {
   setPanel('settings', open);
   if (open) {
     setPanel('chat', false);
+    setPanel('invite', false);
     try { await loadDevices(); } catch (error) { console.error(error); announce('Unable to list input devices.'); }
   }
 });
@@ -378,7 +432,10 @@ $('#camera-select').addEventListener('change', async (event) => {
 $('#chat-toggle').addEventListener('click', () => {
   const open = $('#chat').hidden;
   setPanel('chat', open);
-  if (open) setPanel('settings', false);
+  if (open) {
+    setPanel('settings', false);
+    setPanel('invite', false);
+  }
 });
 document.querySelectorAll('.close-panel').forEach((button) => {
   button.addEventListener('click', () => setPanel(button.dataset.panel, false));
@@ -405,7 +462,15 @@ $('#chat-form').addEventListener('submit', (event) => {
     input.value = '';
   } catch (error) { console.error(error); announce('Message could not be sent.'); }
 });
-$('#share').addEventListener('click', async () => {
+$('#invite-toggle').addEventListener('click', () => {
+  const open = $('#invite').hidden;
+  setPanel('invite', open);
+  if (open) {
+    setPanel('settings', false);
+    setPanel('chat', false);
+  }
+});
+$('#copy-room-invite').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(roomLink());
     announce(invite !== null
@@ -414,12 +479,27 @@ $('#share').addEventListener('click', async () => {
   } catch (error) { console.error(error); announce('Could not copy the link. Copy the address from your browser.'); }
 });
 
+async function copyCode(lobbyCopy = false) {
+  try {
+    await navigator.clipboard.writeText(hostRoomCode);
+    if (lobbyCopy) $('#host-status').textContent = 'Room code copied. Share it privately and send CallMe details separately.';
+    else announce('Room code copied. Share it privately and send CallMe details separately.');
+  } catch (error) {
+    console.error(error);
+    if (lobbyCopy) $('#host-error').textContent = 'Could not copy the code. Select and copy it from the field above.';
+    else announce('Could not copy the code. Copy it from the Invite panel.');
+  }
+}
+$('#copy-room-code').addEventListener('click', () => copyCode());
+$('#copy-lobby-code').addEventListener('click', () => copyCode(true));
+
 $('#create-room-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   if (lobbyBusy || refreshRequired) return;
   const button = $('#create-room-button');
   const hostName = $('#host-name').value.trim();
   const hostCallmeId = $('#host-callme-id').value.trim();
+  const code = $('#host-room-code').value.toUpperCase();
   const hostConsent = $('#host-consent').checked;
   $('#host-error').textContent = '';
   $('#host-status').textContent = '';
@@ -437,18 +517,21 @@ $('#create-room-form').addEventListener('submit', async (event) => {
   button.textContent = 'Creating room...';
   let created = false;
   try {
-    const result = await postJson('/api/create-room', { hostPassword: $('#host-password').value });
+    const result = await postJson('/api/create-room', { hostPassword: $('#host-password').value, roomCode: code });
     if (!isManagedRoom(result.room) || !isInvite(result.invite)) throw new Error('The server returned an invalid room link.');
     clearPassword('host-password');
+    hostRoomCode = code;
+    hostCodeRoom = result.room;
     setRoomId(result.room, result.invite, hostCallmeId);
     created = true;
     $('#name').value = hostName;
     $('#consent').checked = hostConsent;
     $('#host-name').value = '';
     $('#host-callme-id').value = '';
+    $('#host-room-code').value = '';
     $('#host-consent').checked = false;
     $('#join-error').textContent = '';
-    $('#host-status').textContent = 'Room created. Copy the private invite link to share with your guests.';
+    $('#host-status').textContent = 'Room created. Share the private invite link or room code with your guests.';
     button.textContent = 'Joining room...';
     await enterRoom({ name: hostName, consent: hostConsent, createdByHost: true });
   } catch (error) {
@@ -510,7 +593,7 @@ $('#end-room-form').addEventListener('submit', async (event) => {
     selectLobbyAction('host');
     $('#host-status').textContent = cleanupFailed
       ? 'Room ended, but this page could not disconnect cleanly. Refresh the page.'
-      : 'Room ended. The invite link no longer works.';
+      : 'Room ended. The invite link and room code no longer work.';
   } catch (error) {
     console.error(error);
     $('#end-room-error').textContent = error.message || 'Could not end the room.';
@@ -532,6 +615,7 @@ document.addEventListener('fullscreenchange', () => {
 $('#hide-controls').addEventListener('click', () => {
   setPanel('chat', false);
   setPanel('settings', false);
+  setPanel('invite', false);
   $('#control-bar').hidden = true;
   room.classList.add('clean');
   $('#stage').focus();

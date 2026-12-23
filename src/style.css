@@ -34,6 +34,7 @@ h1,h2,p{margin-top:0}
 .lobby-choice:hover,.lobby-choice[aria-expanded=true]{border-color:#ed6972;background:linear-gradient(145deg,#3b2529,#211c1e)}.lobby-choice:hover{transform:translateY(-2px)}.lobby-choice:disabled{opacity:.6;cursor:wait;transform:none}
 .choice-top{display:flex;width:100%;align-items:center;justify-content:space-between;margin-bottom:21px}.choice-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:#57292f;color:#ff9da2;font-size:19px}.choice-arrow{font-size:17px;color:#ce999c}.choice-label{font-size:9px;letter-spacing:.13em;color:#e48a90;font-weight:700}.lobby-choice strong{font-size:16px;margin-top:6px}.choice-description{font-size:11px;line-height:1.5;color:#d0c4c5;margin-top:7px}
 .lobby-detail{border-top:1px solid #3a3437;margin-top:24px;padding-top:20px}.lobby-detail>p{font-size:12px;line-height:1.6;color:#d4cbcb}.lobby-detail .room-indicator{margin-bottom:20px}
+#open-code-form{margin-bottom:24px}#lobby-code-section{margin-top:18px}
 label:not(.consent){display:block;font-size:10px;letter-spacing:.12em;font-weight:700;margin-bottom:9px;color:#e3dada}
 input:not([type=checkbox]),select{display:block;width:100%;height:50px;border:1px solid #62595b;background:#101115;padding:0 14px;color:#f7f3f3;border-radius:7px}
 input::placeholder{color:#bcb2b3}

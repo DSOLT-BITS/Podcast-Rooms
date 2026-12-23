@@ -2,7 +2,7 @@
 
 **A podcast room for OBS** - Bring up to six people together on camera, using RØDE CallMe for audio.
 
-[![Version](https://img.shields.io/badge/version-1.4.0-red)](#-installation)
+[![Version](https://img.shields.io/badge/version-1.5.0-red)](#-installation)
 [![Video](https://img.shields.io/badge/video-Daily-red)](https://www.daily.co/)
 [![Audio](https://img.shields.io/badge/audio-R%C3%98DE%20CallMe-red)](https://callme.rode.com/)
 
@@ -27,6 +27,7 @@
 ### The Room
 
 - **Private Invites** - Hosts create rooms and share a link that lets guests join without typing a password.
+- **Optional Room Codes** - Hosts can choose a six-character code using letters and numbers for guests to enter on the home page.
 - **Up to Six People** - New rooms support six participants; older five-person rooms keep their original limit.
 - **Camera Choice** - Find and select a camera before joining, or change it in room settings.
 - **Video Quality** - Requests 1080p at 30 fps from the camera and uses Daily's quality-optimized sending profile when possible.
@@ -45,7 +46,7 @@
 
 ### Run Locally
 
-1. **Download** `podcast-room-1.4.0.zip` from the project's releases folder and extract it, or use the project source.
+1. **Download** `podcast-room-1.5.0.zip` from the project's releases folder and extract it, or use the project source.
 2. **Install** dependencies with `npm install`.
 3. **Configure** a copy of `.env.example` named `.env.local` with your Daily API key and distinct host and guest passwords.
 4. **Start** the site with `npm run dev` and open the local address it displays.
@@ -59,11 +60,12 @@ You need Node.js, npm and a Daily account. Restart the local server after changi
 ### Before launch
 
 1. Create a Daily account. The host creates private six-person rooms from the home page; check Daily's room limits, costs, and recording settings. The join endpoint refuses to issue tokens if a room is not private or its capacity is not five or six. Previously created five-person rooms remain limited to five; create a new room for six.
-2. Deploy this project to Vercel. Set `DAILY_API_KEY`, `ROOM_PASSWORD` (for older password-based links), and `HOST_PASSWORD` as sensitive server-side environment variables. Use different, unique randomly generated passwords of 20–256 characters for guests and hosts. Redeploy after changing them; never put passwords or the API key in client-side environment variables. `DAILY_ROOM_NAME` is optional legacy API support; the home page now directs guests to use an invite link.
-3. Configure and verify the Vercel Firewall/WAF rate limit described below before making the site public. This application does not implement distributed rate limiting: without it, an attacker can repeatedly guess passwords or consume Daily API quota. Monitor abuse, use HTTPS, and rotate credentials if compromised. Anyone with a new private invite link can join that room and forward the link; keep it private. There is no waiting room or per-user account. End the room to invalidate its invite; rotating the Daily API key invalidates all invite links. Older links without an invite still require the shared guest password, which should be shared through a separate secure channel. A host password can create or end any host-created room. Daily meeting tokens expire for joining after one hour, but do not eject someone already connected.
-4. Finalize the recording retention and sharing practices in `legal.html`, verify provider retention and international transfers, and have counsel review the policies, recording consent, refunds, and accessibility requirements before launch. The checkbox is an acknowledgement, not a stored consent record, and may not meet the requirements of your jurisdiction. The host must obtain and document any necessary consent separately.
-5. Enable Vercel Web Analytics for the project if desired. It is loaded only when a visitor opts in; the choice is stored in local storage and can be changed through Cookie settings. Analytics events strip query strings and fragments so room IDs are not included in event URLs. Hosting and provider request logs may still contain room links; verify actual provider behavior, disclosures, retention, consent requirements, and international transfers for your deployment. No review or endorsement content is included. Only use images and other material you have rights to use.
-6. Test with actual guests and equipment before recording. Daily room creation and invite access have been tested, but the complete camera, RØDE, Vercel, OBS and multi-person workflow has not.
+2. Deploy this project to Vercel. Set `DAILY_API_KEY`, `ROOM_PASSWORD` (for older password-based links), and `HOST_PASSWORD` as sensitive server-side environment variables. Use different, unique randomly generated passwords of 20–256 characters for guests and hosts. Redeploy after changing them; never put passwords or the API key in client-side environment variables. `DAILY_ROOM_NAME` is optional legacy API support.
+3. To enable room codes, create an Upstash Redis database and set its `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` as sensitive server-side environment variables on Vercel and, for local development, in `.env.local`. Redeploy or restart after changes. Keep the same database configured while code-enabled rooms exist. Do not expose the token to browsers. Links still work without Upstash, but code creation and lookup fail if it is missing or unavailable.
+4. Configure and verify the Vercel Firewall/WAF rate limit described below before making the site public. Code lookups also have a shared, fail-closed limit of 10 attempts per minute across all users, including successful attempts; one busy or abusive client can temporarily block everyone. This does not protect other API endpoints. Six-character codes are much easier to guess than links and should be unpredictable, shared privately, and used only when this risk is acceptable. Monitor abuse, use HTTPS, and rotate credentials if compromised. Anyone with a private invite link or active code can join that room and forward it; there is no waiting room or per-user account. End the room to invalidate its invite and code; rotating the Daily API key invalidates all invite links and existing codes. Older links without an invite still require the shared guest password, which should be shared through a separate secure channel. A host password can create or end any host-created room. Daily meeting tokens expire for joining after one hour, but do not eject someone already connected.
+5. Finalize the recording retention and sharing practices in `legal.html`, verify provider retention and international transfers, and have counsel review the policies, recording consent, refunds, and accessibility requirements before launch. The checkbox is an acknowledgement, not a stored consent record, and may not meet the requirements of your jurisdiction. The host must obtain and document any necessary consent separately.
+6. Enable Vercel Web Analytics for the project if desired. It is loaded only when a visitor opts in; the choice is stored in local storage and can be changed through Cookie settings. Analytics events strip query strings and fragments so room IDs are not included in event URLs. Hosting and provider request logs may still contain room links; verify actual provider behavior, disclosures, retention, consent requirements, and international transfers for your deployment. No review or endorsement content is included. Only use images and other material you have rights to use.
+7. Test with actual guests and equipment before recording. Daily room creation and invite access have been tested, but the complete camera, RØDE, Vercel, OBS and multi-person workflow has not.
 
 ### Vercel rate limit
 
@@ -79,11 +81,11 @@ Save the rule, select **Review Changes**, and **Publish**. Test on the deployed 
 
 ## 🎮 Recording Workflow
 
-1. On the home page, choose **Host a room**, enter your name, host password, and optional CallMe ID, and confirm the recording acknowledgement. Creating the room takes you into it automatically. Use **Copy invite** to send the private link only to your guests. They can open the link and join with their name and recording acknowledgement; visitors without a link can choose **Join a room** for instructions. The link grants access without the guest password and displays the CallMe ID if provided. The ID is included in the link, so anyone with it can see and forward the ID. Share the RØDE CallMe browser invitation separately if needed; the ID does not connect audio automatically. Never share the host password or post the invite link publicly. Older room-specific links without an invite still require the guest password. If joining fails after creation, the room remains open and its invite stays available in the lobby; select **Join a room** and use **Enter the room** to retry rather than creating another room.
+1. On the home page, choose **Host a room**, enter your name, host password, optional six-character code and optional CallMe ID, and confirm the recording acknowledgement. Codes can contain letters and numbers and are not case-sensitive. They must be unique among active rooms; if one is taken, choose another. Creating the room takes you into it automatically. Open **Invite** to copy the private link or code; the code is only displayed in the creating browser tab until it is refreshed, so copy it first. Guests can open the link directly, or choose **Join a room** and paste the link or enter the code, then join with their name and recording acknowledgement. The link grants access without the guest password and displays the CallMe ID if provided. Guests joining by code do **not** receive the CallMe ID: share the ID and RØDE CallMe browser invitation with them separately. The ID does not connect audio automatically. Never share the host password or post the invite or code publicly. Older room-specific links without an invite still require the guest password. If joining fails after creation, the room remains open and its invite stays available in the lobby; select **Join a room** and use **Enter the room** to retry rather than creating another room.
 2. Before joining, guests can choose **Find cameras** and select a camera. The browser may ask permission and briefly activate a camera while checking; the check stops the camera afterward and does not send video. The selected camera stays off when joining until the guest turns it on. Cameras can also be changed under Settings in the room. Verify your RØDECaster Video is recognized as the intended browser camera.
 3. RØDE documents **three CallMe channels on CallMe Pro**. Six people on video can therefore exceed the available CallMe channels if more than three guests need independent remote audio. Arrange and test an additional audio path where needed. See [RØDE's CallMe guide](https://help.rode.com/hc/en-us/articles/13066073631119-Getting-Started-with-R%C3%98DE-CallME).
 4. In OBS, capture the browser window/display at the desired output resolution and route audio from your RØDECaster Duo separately. Select Full screen and Hide controls in the room. Press **C** to restore the controls; the video stage must have focus, so click it first if needed. On a touchscreen, tap the stage instead. A browser's own full-screen notifications, display scaling, OBS capture behavior, aspect ratio, and individual camera framing can still affect the recording. Test the final output; cropping is not guaranteed to be unnecessary.
-5. To end the session for everyone, select “End room (host)” in the room or “End room” in host tools on the invitation page, and enter the host password. The room is deleted and the invite link stops working. “Leave room” only disconnects you. Rooms do not automatically expire: if a host loses the link, the room remains open until deleted through Daily. Creating another room does not close an earlier one. If room creation fails after Daily creates it, check the Daily dashboard for an unwanted room.
+5. To end the session for everyone, select “End room (host)” in the room or “End room” in host tools on the invitation page, and enter the host password. The room is deleted and its invite link and code stop working. “Leave room” only disconnects you. Rooms do not automatically expire: if a host loses the link, the room remains open until deleted through Daily. Creating another room does not close an earlier one. If ending reports a cleanup error, retry with the same room and host password; Daily may already have deleted the room. If the room is deleted outside the app, the next code lookup checks Daily and removes the stale mapping; until then the code remains reserved. If creation reports incomplete cleanup, check both Daily and Upstash before retrying. Failed creation reservations expire after ten minutes.
 6. Configure Stream Deck actions in OBS as usual. This site does not directly integrate with OBS or Stream Deck. Chat is ephemeral and visible only to participants currently in the room; it is not a private or persisted messaging service.
 
 The video room does not request or transmit microphone audio or play room audio. CallMe is a separate service and needs its own microphone access. If an older page offers room audio, refresh it before joining.
@@ -96,7 +98,7 @@ The site requests 1920×1080 video at 30 fps from the camera and uses Daily's qu
 |---------|--------|
 | **Camera** | Turn your selected camera on or off |
 | **Settings** | Choose a camera |
-| **Copy invite** | Copy the current room link |
+| **Invite** | Copy the room link or the host's code from the creating tab |
 | **Full screen** | Enter or exit full screen |
 | **Hide controls** | Remove controls and participant labels for recording |
 | **C / tap** | Restore hidden controls with C when the stage is focused, or tap on a touchscreen |
@@ -133,7 +135,7 @@ npm test
 npm run build
 ```
 
-The local server runs the same room API handlers as Vercel. `DAILY_API_KEY`, `ROOM_PASSWORD` and `HOST_PASSWORD` must be configured on the server; passwords must be different and 20–256 characters long. `DAILY_ROOM_NAME` is optional legacy support. Camera access generally requires HTTPS or localhost.
+The local server runs the same room API handlers as Vercel. `DAILY_API_KEY`, `ROOM_PASSWORD` and `HOST_PASSWORD` must be configured on the server; passwords must be different and 20–256 characters long. `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are required for room codes. `DAILY_ROOM_NAME` is optional legacy support. Camera access generally requires HTTPS or localhost.
 
 ---
 
@@ -160,7 +162,7 @@ No. A localhost link works only on your own computer; deploy the site before inv
 
 ## ⚠️ Important Notes
 
-- Anyone with a private invite link can join that room and forward the link. Share it only with intended guests.
+- Anyone with a private invite link or active room code can join and forward it. Codes are easier to guess; share access only with intended guests.
 - Vercel's firewall rule is not enabled by this repository. Configure and verify it before public launch.
 - The [privacy, terms and other policies](legal.html) are drafts. Recording retention and sharing still need decisions and legal review.
 - The recording acknowledgement is not stored as a consent record; obtain and document any required consent separately.

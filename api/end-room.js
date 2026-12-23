@@ -1,4 +1,5 @@
 import { dailyHeaders, hostConfig, roomPattern, samePassword } from '../server/room.js';
+import { codeStoreConfig, removeRoomCode } from '../server/room-codes.js';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -22,13 +23,19 @@ export default async function handler(req, res) {
     const response = await fetch(`https://api.daily.co/v1/rooms/${encodeURIComponent(room)}`, {
       method: 'DELETE', headers: dailyHeaders(config.key)
     });
-    if (response.status === 404) return res.status(404).json({ error: 'This room has already ended or no longer exists.' });
+    if (response.status === 404) {
+      const store = codeStoreConfig();
+      if (store && await removeRoomCode(store, room)) return res.status(200).json({ ended: true });
+      return res.status(404).json({ error: 'This room has already ended or no longer exists.' });
+    }
     if (!response.ok) throw new Error(`Daily room deletion failed: ${response.status}`);
     const result = await response.json();
     if (result.deleted !== true || result.name !== room) throw new Error('Daily did not confirm room deletion.');
+    const store = codeStoreConfig();
+    if (store) await removeRoomCode(store, room);
     return res.status(200).json({ ended: true });
   } catch (error) {
     console.error('Unable to end room:', error);
-    return res.status(502).json({ error: 'Could not end the room. Try again or check Daily.' });
+    return res.status(502).json({ error: 'Could not finish ending the room. Retry or check Daily and room-code storage.' });
   }
 }

@@ -11,7 +11,7 @@ test('Vite loads local server credentials and serves the room API', async () => 
   const project = process.cwd();
   const temporaryDirectory = await mkdtemp(join(tmpdir(), 'podcast-room-test-'));
   const envFile = join(temporaryDirectory, '.env.local');
-  const keys = ['DAILY_API_KEY', 'ROOM_PASSWORD', 'HOST_PASSWORD', 'DAILY_ROOM_NAME'];
+  const keys = ['DAILY_API_KEY', 'ROOM_PASSWORD', 'HOST_PASSWORD', 'DAILY_ROOM_NAME', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'];
   const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   let vite;
   let server;
@@ -19,7 +19,9 @@ test('Vite loads local server credentials and serves the room API', async () => 
     await writeFile(envFile, [
       'DAILY_API_KEY=test-key',
       'ROOM_PASSWORD=local guest password for testing',
-      'HOST_PASSWORD=local host password for testing'
+      'HOST_PASSWORD=local host password for testing',
+      'UPSTASH_REDIS_REST_URL=https://test.upstash.io',
+      'UPSTASH_REDIS_REST_TOKEN=test-token'
     ].join('\n'));
     for (const key of keys) delete process.env[key];
     process.chdir(temporaryDirectory);
@@ -32,6 +34,8 @@ test('Vite loads local server credentials and serves the room API', async () => 
       server: { middlewareMode: true, watch: null }
     });
     server = http.createServer(vite.middlewares);
+    assert.equal(process.env.UPSTASH_REDIS_REST_URL, 'https://test.upstash.io');
+    assert.equal(process.env.UPSTASH_REDIS_REST_TOKEN, 'test-token');
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const response = await new Promise((resolveResponse, reject) => {
