@@ -310,7 +310,7 @@ async function enterRoom({ name, consent, password, createdByHost = false }) {
       startVideoOff: true,
       dailyConfig: { alwaysIncludeMicInPermissionPrompt: false },
       inputSettings: {
-        video: { settings: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } }
+        video: { settings: { width: { ideal: 3840 }, height: { ideal: 2160 }, frameRate: { ideal: 30 } } }
       },
       sendSettings: { video: 'quality-optimized' },
       // Daily merges the selected camera into the input settings in this order.

@@ -9,6 +9,7 @@
 - The in-room **Invite** panel offers the link and, in the creating browser tab, the room code.
 - Ending a room invalidates its code and link; leaving does not end a room.
 - Code lookups use shared Upstash Redis storage and a shared rate limit.
+- Camera capture now requests 4K at 30 fps when supported; the transmitted stream may adapt to a lower resolution based on device, network and room conditions.
 
 ## Setup and security
 

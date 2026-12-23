@@ -30,7 +30,7 @@
 - **Optional Room Codes** - Hosts can choose a six-character code using letters and numbers for guests to enter on the home page.
 - **Up to Six People** - New rooms support six participants; older five-person rooms keep their original limit.
 - **Camera Choice** - Find and select a camera before joining, or change it in room settings.
-- **Video Quality** - Requests 1080p at 30 fps from the camera and uses Daily's quality-optimized sending profile when possible.
+- **Video Quality** - Requests 4K at 30 fps from the camera and uses Daily's quality-optimized sending profile when possible.
 - **CallMe Audio** - Use RØDE CallMe separately for audio; the video room does not use a microphone.
 - **Room Chat** - Participants can exchange temporary messages while in the room.
 
@@ -90,7 +90,7 @@ Save the rule, select **Review Changes**, and **Publish**. Test on the deployed 
 
 The video room does not request or transmit microphone audio or play room audio. CallMe is a separate service and needs its own microphone access. If an older page offers room audio, refresh it before joining.
 
-The site requests 1920×1080 video at 30 fps from the camera and uses Daily's quality-optimized sending profile. These are preferences, not guarantees: camera capabilities, browser, Daily, network conditions and the number of participants affect the actual resolution and frame rate. Daily's adaptive bitrate can limit transmitted video to 720p even when the camera captures at 1080p. Higher-quality video uses more bandwidth and may need a steady wired connection, especially alongside CallMe and OBS. Test the final recording with all participants.
+The site requests 3840×2160 video at 30 fps from the camera and uses Daily's quality-optimized sending profile. These are preferences, not guarantees: camera capabilities, browser, Daily, network conditions and the number of participants affect the actual resolution and frame rate. Daily's adaptive bitrate can limit transmitted video to 720p even when the camera captures at 4K. Higher-quality video uses more device resources and bandwidth, and may need a steady wired connection, especially alongside CallMe and OBS. Test the final recording with all participants.
 
 ### Controls
 
