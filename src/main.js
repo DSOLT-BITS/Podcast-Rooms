@@ -48,6 +48,8 @@ function setLobbyBusy(busy) {
   $('#join-button').disabled = busy || refreshRequired;
   $('#create-room-button').disabled = busy || refreshRequired;
   $('#check-cameras').disabled = busy;
+  $('#choose-host').disabled = busy;
+  $('#choose-join').disabled = busy;
 }
 
 $('#check-cameras').addEventListener('click', async () => {
@@ -104,6 +106,8 @@ function roomLink() {
 function updateRoomSelection() {
   const managed = isManagedRoom(roomId);
   const hasInvite = managed && invite !== null;
+  $('#join-instructions').hidden = roomId !== null;
+  $('#join-form').hidden = !managed;
   $('#room-indicator').hidden = roomId === null;
   $('#room-indicator').textContent = managed
     ? hasInvite
@@ -125,6 +129,20 @@ function updateRoomSelection() {
     : 'This older link also requires the guest password. The room stays open until a host ends it.';
 }
 
+function selectLobbyAction(action) {
+  $('#host-tools').hidden = action !== 'host';
+  $('#join-options').hidden = action !== 'join';
+  $('#choose-host').setAttribute('aria-expanded', String(action === 'host'));
+  $('#choose-join').setAttribute('aria-expanded', String(action === 'join'));
+}
+
+for (const action of ['host', 'join']) {
+  $(`#choose-${action}`).addEventListener('click', () => {
+    const expanded = $(`#choose-${action}`).getAttribute('aria-expanded') === 'true';
+    selectLobbyAction(expanded ? null : action);
+  });
+}
+
 function setRoomId(value, access = null, callme = value === null ? '' : callmeId) {
   roomId = value;
   invite = access;
@@ -139,6 +157,7 @@ function setRoomId(value, access = null, callme = value === null ? '' : callmeId
 }
 
 updateRoomSelection();
+if (roomId !== null) selectLobbyAction('join');
 
 function announce(message) {
   status.textContent = message;
@@ -238,7 +257,7 @@ async function enterRoom({ name, consent, password, createdByHost = false }) {
       startVideoOff: true,
       dailyConfig: { alwaysIncludeMicInPermissionPrompt: false },
       inputSettings: {
-        video: { settings: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } }
+        video: { settings: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } }
       },
       sendSettings: { video: 'quality-optimized' },
       // Daily merges the selected camera into the input settings in this order.
@@ -266,6 +285,7 @@ async function enterRoom({ name, consent, password, createdByHost = false }) {
       }).catch((error) => { console.error(error); $('#join-error').textContent = 'Could not leave cleanly. Refresh the page.'; });
     });
     await call.join({ url: result.url, token: result.token });
+    selectLobbyAction('join');
     lobby.hidden = true;
     footer.hidden = true;
     header.hidden = true;
@@ -438,7 +458,7 @@ $('#create-room-form').addEventListener('submit', async (event) => {
       : error?.message || 'Could not create the room.';
     if (created) $('#host-status').textContent = refreshRequired
       ? 'The room is still open. Refresh the page before retrying, or copy the invite below.'
-      : 'The room is still open. Use Enter the room to retry or copy the invite below.';
+      : 'The room is still open. Select Join a room to retry or copy the invite below.';
   } finally {
     setLobbyBusy(false);
     button.textContent = 'Create room';
@@ -487,7 +507,7 @@ $('#end-room-form').addEventListener('submit', async (event) => {
     $('#end-room-dialog').close();
     setRoomId(null);
     $('#join-error').textContent = '';
-    $('#host-tools').open = true;
+    selectLobbyAction('host');
     $('#host-status').textContent = cleanupFailed
       ? 'Room ended, but this page could not disconnect cleanly. Refresh the page.'
       : 'Room ended. The invite link no longer works.';
