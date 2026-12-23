@@ -24,6 +24,9 @@ export default async function handler(req, res) {
   if (websiteAudio !== undefined && typeof websiteAudio !== 'boolean') {
     return res.status(400).json({ error: 'Invalid room audio selection.' });
   }
+  if (websiteAudio === true) {
+    return res.status(400).json({ error: 'Room audio is no longer available. Refresh the page and use RØDE CallMe for audio.' });
+  }
   if (invite !== undefined) {
     if (typeof invite !== 'string' || !invitePattern.test(invite) || !roomPattern.test(roomName) ||
         !samePassword(invite, roomInvite(key, roomName))) {
@@ -64,7 +67,7 @@ export default async function handler(req, res) {
         start_audio_off: true,
         start_video_off: true,
         enable_screenshare: false,
-        permissions: { canSend: websiteAudio ? ['video', 'audio'] : ['video'], canAdmin: false }
+        permissions: { canSend: ['video'], canAdmin: false }
       } })
     });
     if (!tokenResponse.ok) throw new Error(`Daily token request failed: ${tokenResponse.status}`);

@@ -70,17 +70,20 @@ test('issues a room-scoped video-only expiring token for a private five-person r
   assert.ok(properties.exp > Date.now() / 1000 && properties.exp <= Date.now() / 1000 + 3600);
 });
 
-test('allows room audio only when explicitly selected and starts the microphone off', async () => {
-  for (const [websiteAudio, expected] of [[true, ['video', 'audio']], [false, ['video']]]) {
-    const requests = mockDaily();
-    const res = response();
-    await handler(request({ websiteAudio }), res);
-    assert.equal(res.statusCode, 200);
-    const properties = JSON.parse(requests[1].options.body).properties;
-    assert.deepEqual(properties.permissions.canSend, expected);
-    assert.equal(properties.start_audio_off, true);
-    assert.equal(properties.permissions.canAdmin, false);
-  }
+test('rejects room audio requests from older clients and accepts video-only requests', async () => {
+  const requests = mockDaily();
+  let res = response();
+  await handler(request({ websiteAudio: true }), res);
+  assert.equal(res.statusCode, 400);
+  assert.match(res.body.error, /refresh.*CallMe/i);
+  assert.equal(requests.length, 0);
+  res = response();
+  await handler(request({ websiteAudio: false }), res);
+  assert.equal(res.statusCode, 200);
+  const properties = JSON.parse(requests[1].options.body).properties;
+  assert.deepEqual(properties.permissions.canSend, ['video']);
+  assert.equal(properties.start_audio_off, true);
+  assert.equal(properties.permissions.canAdmin, false);
 });
 
 test('rejects invalid room audio selections without contacting Daily', async () => {
