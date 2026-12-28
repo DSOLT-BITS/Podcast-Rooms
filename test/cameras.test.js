@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findCameras, mergeCameras } from '../src/cameras.js';
+import { cameraErrorMessage, findCameras, mergeCameras } from '../src/cameras.js';
 
 test('finds selectable cameras without requesting audio and stops the check stream', async () => {
   let stopped = 0;
@@ -73,4 +73,13 @@ test('merges Daily and native cameras without duplicate device ids', () => {
     { kind: 'videoinput', deviceId: 'obs', label: 'OBS' },
     { kind: 'videoinput', deviceId: 'rode', label: 'RØDE Caster Camera' }
   ]);
+});
+
+test('distinguishes cameras in use from permission and other errors', () => {
+  assert.match(cameraErrorMessage({ type: 'cam-in-use' }), /in use.*OBS Virtual Camera/);
+  assert.match(cameraErrorMessage({ name: 'NotReadableError' }), /in use.*OBS Virtual Camera/);
+  assert.match(cameraErrorMessage({ type: 'permissions' }), /denied/);
+  assert.match(cameraErrorMessage({ type: 'not-found' }), /not found/);
+  assert.match(cameraErrorMessage({ type: 'constraints' }), /video settings/);
+  assert.match(cameraErrorMessage({}), /could not start/);
 });

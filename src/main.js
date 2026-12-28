@@ -1,7 +1,7 @@
 import Daily from '@daily-co/daily-js';
 import { inject } from '@vercel/analytics';
 import { postJson } from './api.js';
-import { findCameras, mergeCameras } from './cameras.js';
+import { cameraErrorMessage, findCameras, mergeCameras } from './cameras.js';
 import { inviteFragment, isInvite, isManagedRoom, parseInviteLink, readCallmeId } from './invite-link.js';
 import './style.css';
 
@@ -76,7 +76,7 @@ $('#check-cameras').addEventListener('click', async () => {
     cameras.forEach((camera, index) => select.add(new Option(camera.label || `Camera ${index + 1}`, camera.deviceId)));
     if (cameras.some((camera) => camera.deviceId === previous)) select.value = previous;
     select.disabled = false;
-    message.textContent = 'Choose a camera. It will stay off until you turn it on in the room.';
+    message.textContent = 'Choose a camera. It stays off until you turn it on in the room; being listed does not guarantee it can start.';
   } catch (error) {
     console.error('Unable to check cameras:', error);
     select.replaceChildren(new Option('Camera check failed', ''));
@@ -211,10 +211,10 @@ function setRoomId(value, access = null, callme = value === null ? '' : callmeId
 updateRoomSelection();
 if (roomId !== null) selectLobbyAction('join');
 
-function announce(message) {
+function announce(message, duration = 5000) {
   status.textContent = message;
   clearTimeout(statusTimer);
-  statusTimer = setTimeout(() => { status.textContent = ''; }, 5000);
+  statusTimer = setTimeout(() => { status.textContent = ''; }, duration);
 }
 
 function setPanel(name, open) {
@@ -327,7 +327,7 @@ async function enterRoom({ name, consent, password, createdByHost = false }) {
     call.on('error', (event) => announce(event.errorMsg || 'A video error occurred. Check your camera and connection.'));
     call.on('camera-error', ({ error }) => {
       console.error('Unable to access a media device:', error);
-      announce('Camera access failed. Check your browser permissions and device.');
+      announce(cameraErrorMessage(error), 15000);
       drawParticipants();
     });
     call.on('left-meeting', () => {
@@ -395,7 +395,7 @@ $('#camera').addEventListener('click', async () => {
     drawParticipants();
   } catch (error) {
     console.error(error);
-    announce('Camera could not be changed. Check browser permissions and your device.');
+    announce(cameraErrorMessage(error), 15000);
   }
 });
 
@@ -439,7 +439,7 @@ $('#settings-toggle').addEventListener('click', async () => {
 });
 $('#camera-select').addEventListener('change', async (event) => {
   try { await call.setInputDevicesAsync({ videoDeviceId: event.target.value }); }
-  catch (error) { console.error(error); announce('Could not switch cameras.'); }
+  catch (error) { console.error(error); announce(cameraErrorMessage(error), 15000); }
 });
 $('#chat-toggle').addEventListener('click', () => {
   const open = $('#chat').hidden;

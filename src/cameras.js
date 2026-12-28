@@ -29,3 +29,19 @@ export function mergeCameras(primaryDevices, nativeDevices) {
   }
   return [...cameras.values()];
 }
+
+export function cameraErrorMessage(error) {
+  if (['cam-in-use', 'cam-mic-in-use'].includes(error?.type) || error?.name === 'NotReadableError') {
+    return 'Camera could not start and may be in use. Close other apps using it, or start OBS Virtual Camera and select it in Settings.';
+  }
+  if (error?.type === 'permissions' || error?.name === 'NotAllowedError') {
+    return 'Camera access was denied. Allow camera access in your browser and try again.';
+  }
+  if (error?.type === 'not-found' || error?.name === 'NotFoundError') {
+    return 'Camera not found. Check its connection and select an available camera in Settings.';
+  }
+  if (error?.type === 'constraints' || error?.name === 'OverconstrainedError') {
+    return 'Camera could not start with the requested video settings. Try another camera.';
+  }
+  return 'Camera could not start. Check its connection, browser permissions, and whether another app is using it.';
+}
