@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findCameras } from '../src/cameras.js';
+import { findCameras, mergeCameras } from '../src/cameras.js';
 
 test('finds selectable cameras without requesting audio and stops the check stream', async () => {
   let stopped = 0;
@@ -39,4 +39,38 @@ test('reports unavailable camera access and permission denial', async () => {
     async enumerateDevices() { throw new Error('should not be called'); }
   };
   await assert.rejects(findCameras(devices), (error) => error === denied);
+});
+
+test('lists cameras when the check stream is busy or unavailable', async () => {
+  const busy = new Error('device busy');
+  busy.name = 'NotReadableError';
+  const devices = {
+    async getUserMedia() { throw busy; },
+    async enumerateDevices() {
+      return [
+        { kind: 'videoinput', deviceId: 'obs', label: 'OBS Virtual Camera' },
+        { kind: 'videoinput', deviceId: 'rode-1', label: 'RØDE Caster Camera 1' },
+        { kind: 'videoinput', deviceId: 'rode-1', label: 'RØDE Caster Camera 1' }
+      ];
+    }
+  };
+  assert.deepEqual(await findCameras(devices), [
+    { kind: 'videoinput', deviceId: 'obs', label: 'OBS Virtual Camera' },
+    { kind: 'videoinput', deviceId: 'rode-1', label: 'RØDE Caster Camera 1' }
+  ]);
+});
+
+test('merges Daily and native cameras without duplicate device ids', () => {
+  const cameras = mergeCameras(
+    [{ kind: 'videoinput', deviceId: 'obs', label: 'OBS' }],
+    [
+      { kind: 'videoinput', deviceId: 'obs', label: 'OBS Virtual Camera' },
+      { kind: 'videoinput', deviceId: 'rode', label: 'RØDE Caster Camera' },
+      { kind: 'audioinput', deviceId: 'mic', label: 'Microphone' }
+    ]
+  );
+  assert.deepEqual(cameras, [
+    { kind: 'videoinput', deviceId: 'obs', label: 'OBS' },
+    { kind: 'videoinput', deviceId: 'rode', label: 'RØDE Caster Camera' }
+  ]);
 });

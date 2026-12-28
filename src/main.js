@@ -1,7 +1,7 @@
 import Daily from '@daily-co/daily-js';
 import { inject } from '@vercel/analytics';
 import { postJson } from './api.js';
-import { findCameras } from './cameras.js';
+import { findCameras, mergeCameras } from './cameras.js';
 import { inviteFragment, isInvite, isManagedRoom, parseInviteLink, readCallmeId } from './invite-link.js';
 import './style.css';
 
@@ -413,7 +413,19 @@ function fillDeviceSelect(select, devices, selected, fallback, emptyMessage) {
 async function loadDevices() {
   const { devices } = await call.enumerateDevices();
   const { camera } = await call.getInputDevices();
-  fillDeviceSelect($('#camera-select'), devices.filter((device) => device.kind === 'videoinput' && device.deviceId), camera?.deviceId, 'Camera', 'No cameras found');
+  let nativeDevices = [];
+  try {
+    nativeDevices = await navigator.mediaDevices?.enumerateDevices?.() || [];
+  } catch (error) {
+    console.error('Unable to enumerate native camera devices:', error);
+  }
+  fillDeviceSelect(
+    $('#camera-select'),
+    mergeCameras(devices, nativeDevices),
+    camera?.deviceId,
+    'Camera',
+    'No cameras found'
+  );
 }
 
 $('#settings-toggle').addEventListener('click', async () => {
